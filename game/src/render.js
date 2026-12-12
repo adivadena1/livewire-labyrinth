@@ -2,8 +2,8 @@
 // left, a big readable HUD panel on the right. Everything is drawn with
 // canvas paths and text; there are no image or font assets.
 
-import { COLORS, COSTS, DIRS, MAZE_AREA, PANEL, SHAPE_MASKS, VIEW } from './config.js';
-import { isPowered, isRotatable } from './circuit.js';
+import { COLORS, COSTS, DIRS, LEVELS, MAZE_AREA, PANEL, SHAPE_MASKS, VIEW } from './config.js';
+import { diodeArrow, isPowered, isRotatable } from './circuit.js';
 
 export function boardGeometry(board) {
   const tile = Math.floor(Math.min(MAZE_AREA.width / board.cols, MAZE_AREA.height / board.rows));
@@ -76,7 +76,7 @@ function drawBackground(ctx) {
 
 function drawHeader(ctx, game) {
   const level = game.board.level;
-  text(ctx, `BOARD ${game.levelIndex + 1}/3 · ${level.name}`, 18, 30, 23, COLORS.text);
+  text(ctx, `BOARD ${game.levelIndex + 1}/${LEVELS.length} · ${level.name}`, 18, 30, 23, COLORS.text);
   const message = game.message || 'Rotate copper tiles to light a route to OUT';
   let size = 16;
   ctx.font = `600 ${size}px "Segoe UI", system-ui, sans-serif`;
@@ -223,6 +223,39 @@ function drawResistorIcon(ctx, cx, cy, size) {
   ctx.restore();
 }
 
+function drawDiodeIcon(ctx, tile, cx, cy, size, powered) {
+  const arrow = diodeArrow(tile);
+  const dirs = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+  const [dx, dy] = dirs[arrow];
+  ctx.save();
+  ctx.fillStyle = 'rgba(26, 8, 44, 0.92)';
+  ctx.beginPath();
+  ctx.arc(cx, cy, size * 0.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = COLORS.diode;
+  ctx.lineWidth = 2.5;
+  if (powered) { ctx.shadowColor = COLORS.diode; ctx.shadowBlur = 12; }
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  // Triangle pointing along the arrow plus the bar it pushes against:
+  // the classic diode symbol, readable even in a shrunken screenshot.
+  const px = -dy, py = dx;
+  ctx.fillStyle = COLORS.diode;
+  ctx.beginPath();
+  ctx.moveTo(cx + dx * size * 0.2, cy + dy * size * 0.2);
+  ctx.lineTo(cx - dx * size * 0.14 + px * size * 0.16, cy - dy * size * 0.14 + py * size * 0.16);
+  ctx.lineTo(cx - dx * size * 0.14 - px * size * 0.16, cy - dy * size * 0.14 - py * size * 0.16);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = COLORS.diode;
+  ctx.lineWidth = Math.max(3, size * 0.07);
+  ctx.beginPath();
+  ctx.moveTo(cx + dx * size * 0.22 + px * size * 0.18, cy + dy * size * 0.22 + py * size * 0.18);
+  ctx.lineTo(cx + dx * size * 0.22 - px * size * 0.18, cy + dy * size * 0.22 - py * size * 0.18);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawTerminal(ctx, tile, cx, cy, size, powered, now) {
   const isExit = tile.kind === 'exit';
   const color = isExit ? COLORS.exit : COLORS.teal;
@@ -293,6 +326,7 @@ function drawTiles(ctx, game, geo, now) {
       const powered = drawTraces(ctx, game, tile, cx, cy, size, now);
       if (tile.kind === 'capacitor') drawCapacitorIcon(ctx, cx, cy, size, tile.collected, now);
       else if (tile.kind === 'resistor') drawResistorIcon(ctx, cx, cy, size);
+      else if (tile.kind === 'diode') drawDiodeIcon(ctx, tile, cx, cy, size, powered);
       else if (tile.kind === 'start' || tile.kind === 'exit') {
         drawTerminal(ctx, tile, cx, cy, size, powered, now);
       }
@@ -325,6 +359,21 @@ function drawTiles(ctx, game, geo, now) {
       ctx.fill();
     }
   }
+}
+
+function drawHintRing(ctx, game, geo, now) {
+  if (!game.hintTile || game.hintTimer <= 0 || game.state !== 'play') return;
+  const { x: cx, y: cy } = tileCenter(geo, game.hintTile.x, game.hintTile.y);
+  const pulse = 1 + Math.sin(now * 0.012) * 0.08;
+  ctx.save();
+  ctx.strokeStyle = COLORS.diode;
+  ctx.lineWidth = 4;
+  ctx.shadowColor = COLORS.diode;
+  ctx.shadowBlur = 16;
+  ctx.beginPath();
+  ctx.arc(cx, cy, geo.tile * 0.44 * pulse, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
 }
 
 function drawSpark(ctx, game, geo, now) {
@@ -383,7 +432,7 @@ function drawParticles(ctx, game) {
 
 function drawMinimap(ctx, game, x, y, width) {
   const { board } = game;
-  const cell = Math.min(width / board.cols, 104 / board.rows);
+  const cell = Math.min(width / board.cols, 86 / board.rows);
   const mapW = cell * board.cols;
   const mapH = cell * board.rows;
   const ox = x + (width - mapW) / 2;
@@ -469,7 +518,7 @@ function drawPanel(ctx, game) {
     y + 140,
     COLORS.capacitor,
   );
-  statBlock(ctx, 'BOARD', `${game.levelIndex + 1} of 3`, inner + 216, y + 140, COLORS.teal);
+  statBlock(ctx, 'BOARD', `${game.levelIndex + 1} of ${LEVELS.length}`, inner + 216, y + 140, COLORS.teal);
 
   // Charge bar: the run's real budget. Steps and rotations spend it.
   const chargeFrac = Math.max(0, Math.min(1, game.charge / game.board.level.charge));
@@ -502,10 +551,12 @@ function drawPanel(ctx, game) {
     [COLORS.exit, 'OUT terminal'],
     [COLORS.capacitor, `capacitor +${COSTS.capacitor}`],
     [COLORS.resistor, `resistor -${COSTS.resistor}`],
+    [COLORS.diode, 'diode: one way only'],
+    [COLORS.copperBright, 'cross: free rotation'],
   ];
   legend.forEach(([color, label], i) => {
     const lx = inner + (i % 2) * 168;
-    const ly = legendY + Math.floor(i / 2) * 20;
+    const ly = legendY + Math.floor(i / 2) * 19;
     ctx.fillStyle = color;
     ctx.beginPath();
     ctx.arc(lx + 6, ly, 6, 0, Math.PI * 2);
@@ -514,7 +565,7 @@ function drawPanel(ctx, game) {
   });
 
   const controlsY = y + height - 34;
-  text(ctx, 'WASD / arrows: step · Click/Q/E: rotate', inner, controlsY, 13.5, COLORS.text, 'left', '700');
+  text(ctx, 'WASD: step · Click/Q/E: rotate · H hint · U undo', inner, controlsY, 13.5, COLORS.text, 'left', '700');
   text(
     ctx,
     `Step -${COSTS.move} · rotate -${COSTS.rotate} · R restart · P pause · M ${game.muted ? 'unmute' : 'mute'}`,
@@ -553,7 +604,8 @@ function drawStartOverlay(ctx, game) {
     '',
     'WASD / arrows — step along lit copper        Click / Q / E — rotate a tile',
     `Every step costs ${COSTS.move} charge, every rotation ${COSTS.rotate}. Wrong turns cost too:`,
-    `resistors drain ${COSTS.resistor}, capacitors restore ${COSTS.capacitor}. Three boards, timed and counted.`,
+    `resistors drain ${COSTS.resistor}, capacitors +${COSTS.capacitor}, diodes one way. Four boards, timed.`,
+    'H hint · U undo · cross junctions spin free.',
   ];
   lines.forEach((line, i) => {
     text(ctx, line, p.cx, p.y + 88 + i * 24, 16.5, i >= 4 ? COLORS.teal : COLORS.text, 'center', i >= 4 ? '700' : '600');
@@ -587,13 +639,13 @@ function drawClearOverlay(ctx, game) {
 
 function drawCompleteOverlay(ctx, game) {
   const p = overlayPanel(ctx, 'CIRCUIT COMPLETE!', COLORS.powered);
-  text(ctx, 'All three boards lit. The current runs clean.', p.cx, p.y + 80, 16.5, COLORS.muted, 'center', '600');
+  text(ctx, `All ${LEVELS.length} boards lit. The current runs clean.`, p.cx, p.y + 80, 16.5, COLORS.muted, 'center', '600');
   game.boardStats.forEach((stats, i) => {
     text(
       ctx,
       `Board ${i + 1}   ${formatTime(stats.time)}   ·   ${stats.moves} moves   ·   ${stats.rotations} rotations   ·   ${stats.caps}/${stats.capsTotal} caps`,
       p.cx,
-      p.y + 116 + i * 27,
+      p.y + 110 + i * 24,
       17,
       COLORS.text,
       'center',
@@ -604,7 +656,7 @@ function drawCompleteOverlay(ctx, game) {
     ctx,
     `TOTAL ${formatTime(game.totalTime)} · ${game.moves} MOVES · ${game.rotations} ROTATIONS`,
     p.cx,
-    p.y + 116 + game.boardStats.length * 27 + 6,
+    p.y + 110 + game.boardStats.length * 24 + 4,
     17,
     COLORS.teal,
     'center',
@@ -639,6 +691,7 @@ export function drawGame(ctx, game, now) {
   drawBackground(ctx);
   drawHeader(ctx, game);
   drawTiles(ctx, game, geo, now);
+  drawHintRing(ctx, game, geo, now);
   drawParticles(ctx, game);
   drawSpark(ctx, game, geo, now);
   drawPanel(ctx, game);

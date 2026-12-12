@@ -15,17 +15,22 @@ the current home before your charge runs dry.
 - **WASD / arrow keys** — step the spark along lit copper.
 - **Mouse click / Q / E / wheel** — rotate a conductor tile (right-click turns
   it the other way). Rotating re-routes the current instantly.
+- **H** hint — pulse the next route tile (5 charge, -150 score) · **U/Z** undo the last step or rotation (-25 score).
 - **R** restart board · **P** pause · **M** mute · **Enter** advance.
 
 Every step costs 1 charge and every rotation costs 2, so wrong turns and
-wasteful spinning genuinely hurt. Capacitor branches restore 26 charge but
-sit at the end of dead-end detours; resistor tiles drain 12 charge when
-stepped on, and later boards put them right on the route. Three boards —
-Copper Yard (13×7), Resistor Row (15×8) and Short-Circuit Spire (17×9) — get
-bigger, denser and meaner. The HUD counts time, moves and rotations, tracks
-charge and capacitors, and its map fills in as you explore. Final score
-combines board clears, capacitors, leftover charge, time, moves and
-rotations.
+wasteful spinning genuinely hurt — except cross junctions, which conduct
+all four ways at any rotation and therefore spin for free. Capacitor
+branches restore 26 charge but sit at the end of dead-end detours; resistor
+tiles drain 12 charge when stepped on, and later boards put them right on
+the route. Four boards — Copper Yard (13×7), Resistor Row (15×8),
+Short-Circuit Spire (17×9) and Overclock Vault (19×10) — get bigger, denser
+and meaner, and the Vault adds diode tiles that pass current tail-to-arrow
+only: lining the copper up is not enough, every arrow must point home, and
+a reversed diode is a wall. The HUD counts time, moves and rotations,
+tracks charge and capacitors, and its map fills in as you explore. Final
+score combines board clears, capacitors, leftover charge, time, moves,
+rotations, hints and undos.
 
 Boards are generated from fixed seeds around a designed solution route, so
 every board is guaranteed solvable and identical on every load

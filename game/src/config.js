@@ -34,7 +34,7 @@ export function tileMask(tile) {
   return rotateMask(SHAPE_MASKS[tile.shape] ?? 0, tile.rot);
 }
 
-// Three boards, each bigger, denser and meaner than the last. Seeds are fixed
+// Four boards, each bigger, denser and meaner than the last. Seeds are fixed
 // so every player (and every screenshot) sees the same boards.
 export const LEVELS = [
   {
@@ -76,6 +76,20 @@ export const LEVELS = [
     parSeconds: 140,
     blurb: 'A dense board, thin charge, and shorts everywhere. Plan ahead.',
   },
+  {
+    name: 'OVERCLOCK VAULT',
+    cols: 19,
+    rows: 10,
+    seed: 77700113,
+    blockers: 34,
+    capacitors: 6,
+    resistors: 8,
+    pathResistors: 3,
+    diodes: 3,
+    charge: 185,
+    parSeconds: 175,
+    blurb: 'Diodes conduct one way only. Point every arrow home.',
+  },
 ];
 
 export const COSTS = {
@@ -83,6 +97,7 @@ export const COSTS = {
   rotate: 2, //      charge per quarter-turn of a conductor tile
   resistor: 12, //   extra charge drained stepping on a resistor
   capacitor: 26, //  charge restored by collecting a capacitor
+  hint: 5, //        charge spent asking the board to pulse the next tile
 };
 
 export const SCORE = {
@@ -92,6 +107,8 @@ export const SCORE = {
   perMove: 2,
   perRotation: 5,
   retryPenalty: 300,
+  hintPenalty: 150,
+  undoPenalty: 25,
 };
 
 export const COLORS = {
@@ -114,6 +131,7 @@ export const COLORS = {
   exitDark: '#0c3d24',
   capacitor: '#38d6ff',
   resistor: '#ff5470',
+  diode: '#c792ff',
   spark: '#ffe45e',
   text: '#eef7ff',
   muted: '#9fc3d8',

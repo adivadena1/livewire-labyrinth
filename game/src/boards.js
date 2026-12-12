@@ -90,6 +90,7 @@ function makeTile(x, y) {
     onPath: false,
     pathIndex: -1,
     collected: false,
+    diodeDir: -1,
     animFrom: 0,
     animT: 1,
   };
@@ -200,7 +201,38 @@ function markPathResistors(rng, board, route, level) {
   if (level.pathResistors <= 0) return;
   const middle = shuffleInPlace(rng, route.slice(4, -4));
   for (const cell of middle.slice(0, level.pathResistors)) {
-    board.tiles[cell.y][cell.x].kind = 'resistor';
+    const tile = board.tiles[cell.y][cell.x];
+    if (tile.kind === 'wire') tile.kind = 'resistor';
+  }
+}
+
+// Diodes sit on straight route tiles with no branch ports: the copper is a
+// plain straight, but current passes only tail-to-arrow, so the player must
+// point each arrow along the route instead of merely lining the trace up.
+function markDiodes(rng, board, route, level) {
+  const wanted = level.diodes ?? 0;
+  board.diodesTotal = 0;
+  if (wanted <= 0) return;
+  const candidates = [];
+  route.forEach((cell, i) => {
+    if (i < 3 || i > route.length - 4) return;
+    const tile = board.tiles[cell.y][cell.x];
+    if (tile.kind !== 'wire' || tile.shape !== 'straight') return;
+    if ((board.branchPorts.get(i) ?? 0) !== 0) return;
+    candidates.push({ tile, index: i });
+  });
+  shuffleInPlace(rng, candidates);
+  const chosen = [];
+  for (const cand of candidates) {
+    if (chosen.length >= wanted) break;
+    if (chosen.some((c) => Math.abs(c.index - cand.index) < 3)) continue;
+    chosen.push(cand);
+  }
+  for (const { tile, index } of chosen) {
+    tile.kind = 'diode';
+    const forward = directionBetween(route[index], route[index + 1]);
+    tile.diodeDir = DIRS.indexOf(forward);
+    board.diodesTotal++;
   }
 }
 
@@ -257,6 +289,7 @@ export function generateBoard(levelIndex) {
   const claimed = placeBranches(rng, board, route, level);
   shapeSolutionRoute(board, route);
   fillDecoysAndBlockers(rng, board, claimed, level);
+  markDiodes(rng, board, route, level);
   markPathResistors(rng, board, route, level);
   scrambleBoard(rng, board);
   delete board.branchPorts;

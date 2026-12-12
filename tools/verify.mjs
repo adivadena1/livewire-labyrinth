@@ -3,6 +3,7 @@
 // carries its full set of capacitors, and regenerates identically.
 
 import { generateBoard } from '../game/src/boards.js';
+import { LEVELS, rotateMask, SHAPE_MASKS } from '../game/src/config.js';
 import { computePoweredTiles, exitIsPowered, solutionPowersExit, tilesConnect, tileAt } from '../game/src/circuit.js';
 
 let failures = 0;
@@ -11,7 +12,7 @@ const check = (label, ok) => {
   if (!ok) failures++;
 };
 
-for (let level = 0; level < 3; level++) {
+for (let level = 0; level < LEVELS.length; level++) {
   const board = generateBoard(level);
   const again = generateBoard(level);
   const fingerprint = (b) =>
@@ -40,6 +41,24 @@ for (let level = 0; level < 3; level++) {
   // Charge budget: route steps + worst-case rotations must fit with margin.
   const worstRotations = board.route.length * 2;
   const needed = board.route.length + worstRotations * 2;
+  const diodes = board.tiles.flat().filter((t) => t.kind === 'diode');
+  check(
+    `board ${level + 1} diodes ${diodes.length}/${board.level.diodes ?? 0}`,
+    diodes.length === (board.level.diodes ?? 0),
+  );
+  // A diode must conduct forward along the route and block the reverse step.
+  let diodeOk = true;
+  for (const d of diodes) {
+    const i = d.pathIndex;
+    const prev = tileAt(board, board.route[i - 1].x, board.route[i - 1].y);
+    const next = tileAt(board, board.route[i + 1].x, board.route[i + 1].y);
+    const keep = [prev.rot, d.rot, next.rot];
+    [prev, d, next].forEach((t) => (t.rot = t.solutionRot));
+    if (!tilesConnect(prev, d) || !tilesConnect(d, next)) diodeOk = false;
+    if (tilesConnect(next, d) || tilesConnect(d, prev)) diodeOk = false;
+    [prev, d, next].forEach((t, j) => (t.rot = keep[j]));
+  }
+  check(`board ${level + 1} diodes one-way forward, blocked reverse`, diodeOk);
   check(
     `board ${level + 1} charge budget ${board.level.charge} covers route cost ~${needed}`,
     board.level.charge >= needed * 0.8,
@@ -50,4 +69,5 @@ if (failures > 0) {
   console.error(`${failures} check(s) failed`);
   process.exit(1);
 }
+check('cross mask invariant under rotation (free spin)', [0, 1, 2, 3].every((r) => rotateMask(SHAPE_MASKS.cross, r) === 15));
 console.log('All boards verified.');

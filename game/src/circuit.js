@@ -9,14 +9,27 @@ export function tileAt(board, x, y) {
   return board.tiles[y][x];
 }
 
+export function diodeArrow(tile) {
+  // Direction index the diode currently points: its designed forward
+  // direction, carried around by however far the tile has been rotated
+  // away from its solution rotation.
+  return (((tile.diodeDir + tile.rot - tile.solutionRot) % 4) + 4) % 4;
+}
+
 export function tilesConnect(a, b) {
   // Two neighbouring tiles conduct only when both grow a port toward each
-  // other; a one-sided port is a dead stub against insulation.
+  // other; a one-sided port is a dead stub against insulation. Diodes add
+  // direction: current may enter a diode only at its tail and leave only
+  // at its arrow head, so a reversed diode is a wall.
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const dir = DIRS.find((d) => d.dx === dx && d.dy === dy);
   if (!dir) return false;
-  return (tileMask(a) & dir.bit) !== 0 && (tileMask(b) & dir.opposite) !== 0;
+  if ((tileMask(a) & dir.bit) === 0 || (tileMask(b) & dir.opposite) === 0) return false;
+  const dirIndex = DIRS.indexOf(dir);
+  if (a.kind === 'diode' && diodeArrow(a) !== dirIndex) return false;
+  if (b.kind === 'diode' && diodeArrow(b) !== dirIndex) return false;
+  return true;
 }
 
 // Breadth-first flood of power from the IN terminal. Returns a Map keyed by

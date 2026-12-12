@@ -3,9 +3,9 @@
 // modules, no library and no network request), and the program hands it in. It copies game/ and
 // screenshots/ from beside this file to /output and writes /output/dossier.json, the summary the
 // judge reads, with the vendored make.fun library. The game is a circuit-board maze: a spark
-// rides lit copper across three boards while the player rotates conductor tiles to connect the
-// IN terminal to OUT, spending charge on steps and rotations, collecting capacitors and
-// avoiding resistors, against the clock with every move counted.
+// rides lit copper across four boards while the player rotates conductor tiles to connect the
+// IN terminal to OUT, spending charge on steps and rotations, collecting capacitors,
+// avoiding resistors and pointing one-way diodes home, against the clock with every move counted.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:

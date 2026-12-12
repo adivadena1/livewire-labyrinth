@@ -1,5 +1,5 @@
 // Livewire Labyrinth — game state and rules. A spark rides lit copper across
-// three circuit-board mazes: rotate conductor tiles to connect IN to OUT,
+// four circuit-board mazes: rotate conductor tiles to connect IN to OUT,
 // spend charge on every step and rotation, detour for capacitors, and avoid
 // draining resistors. Rendering lives in render.js, input in input.js,
 // board generation in boards.js and circuit maths in circuit.js.
@@ -37,6 +37,11 @@ const game = {
   score: 0,
   bonusPoints: 0,
   retries: 0,
+  hints: 0,
+  undos: 0,
+  hintTile: null,
+  hintTimer: 0,
+  history: [],
   boardStats: [],
   particles: [],
   message: '',
@@ -60,11 +65,72 @@ function recomputeScore() {
     game.totalTime * SCORE.perSecond -
     game.moves * SCORE.perMove -
     game.rotations * SCORE.perRotation -
-    game.retries * SCORE.retryPenalty;
+    game.retries * SCORE.retryPenalty -
+    game.hints * SCORE.hintPenalty -
+    game.undos * SCORE.undoPenalty;
 }
 
 function refreshPower() {
   game.powered = computePoweredTiles(game.board);
+}
+
+function snapshot() {
+  game.history.push({
+    tiles: game.board.tiles.flat().map((t) => ({ rot: t.rot, collected: t.collected })),
+    spark: { ...game.spark },
+    charge: game.charge,
+    moves: game.moves,
+    rotations: game.rotations,
+    boardMoves: game.boardMoves,
+    boardRotations: game.boardRotations,
+    capsCollected: game.capsCollected,
+    totalCaps: game.totalCaps,
+    visited: [...game.visited],
+  });
+  if (game.history.length > 60) game.history.shift();
+}
+
+function undo() {
+  if (game.state !== 'play' || game.history.length === 0) return;
+  const snap = game.history.pop();
+  game.board.tiles.flat().forEach((t, i) => {
+    t.rot = snap.tiles[i].rot;
+    t.collected = snap.tiles[i].collected;
+    t.animFrom = t.rot;
+    t.animT = 1;
+  });
+  game.spark = snap.spark;
+  game.charge = snap.charge;
+  game.moves = snap.moves;
+  game.rotations = snap.rotations;
+  game.boardMoves = snap.boardMoves;
+  game.boardRotations = snap.boardRotations;
+  game.capsCollected = snap.capsCollected;
+  game.totalCaps = snap.totalCaps;
+  game.visited = new Set(snap.visited);
+  game.undos++;
+  refreshPower();
+  snapSparkToCell();
+  setMessage(`Undone (-${SCORE.undoPenalty} score).`, 'info', 1.8);
+  recomputeScore();
+}
+
+function hint() {
+  if (game.state !== 'play') return;
+  const next = game.board.route
+    .map((c) => tileAt(game.board, c.x, c.y))
+    .find((t) => t.kind !== 'start' && t.kind !== 'exit' && t.rot !== t.solutionRot);
+  if (!next) {
+    setMessage('Route copper is home — ride it to OUT!', 'info', 2.4);
+    return;
+  }
+  game.hints++;
+  game.charge -= COSTS.hint;
+  game.hintTile = { x: next.x, y: next.y };
+  game.hintTimer = 4;
+  setMessage(`Hint: pulse marks the next tile (-${COSTS.hint} charge).`, 'info', 2.6);
+  recomputeScore();
+  checkCharge();
 }
 
 function snapSparkToCell() {
@@ -84,6 +150,9 @@ function loadBoard(levelIndex) {
   game.boardTime = 0;
   game.hover = null;
   game.particles = [];
+  game.history = [];
+  game.hintTile = null;
+  game.hintTimer = 0;
   refreshPower();
   snapSparkToCell();
   setMessage(game.board.level.blurb, 'info', 5);
@@ -97,6 +166,8 @@ function resetRun() {
   game.totalTime = 0;
   game.bonusPoints = 0;
   game.retries = 0;
+  game.hints = 0;
+  game.undos = 0;
   game.boardStats = [];
   loadBoard(0);
 }
@@ -166,11 +237,18 @@ function tryStep(dirIndex) {
   }
   const target = canStep(game.board, from, dirIndex);
   if (!target) {
+    const ahead = tileAt(game.board, from.x + [0, 1, 0, -1][dirIndex], from.y + [-1, 0, 1, 0][dirIndex]);
+    if (ahead && ahead.kind === 'diode') {
+      setMessage('Diode blocks reverse current — rotate its arrow.', 'bad', 2);
+      sounds.blocked();
+      return;
+    }
     setMessage('Insulation. Rotate a tile to open that way.', 'bad', 1.6);
     sounds.blocked();
     game.shake = Math.max(game.shake, 2.5);
     return;
   }
+  snapshot();
   game.spark = { x: target.x, y: target.y };
   game.moves++;
   game.boardMoves++;
@@ -209,6 +287,15 @@ function tryRotate(tile, steps) {
     }
     return;
   }
+  if (tile.shape === 'cross') {
+    // A cross junction conducts all four ways at any rotation, so spinning
+    // it changes nothing — and must not drain charge or score.
+    rotateTile(tile, steps);
+    setMessage('Cross junction: conducts every way, rotation is free.', 'info', 1.8);
+    sounds.rotate();
+    return;
+  }
+  snapshot();
   rotateTile(tile, steps);
   game.rotations++;
   game.boardRotations++;
@@ -292,6 +379,8 @@ attachInput(canvas, {
     setMessage(game.muted ? 'Sound off (M)' : 'Sound on (M)', 'info', 1.6);
   },
   onAdvance: advance,
+  onHint: hint,
+  onUndo: undo,
 });
 
 // Screenshot staging: ?shot=cover|play|clear|complete puts the real game
@@ -331,24 +420,28 @@ function stageShot(kind) {
   };
 
   if (kind === 'cover') {
-    loadBoard(1);
-    solveRouteTo(17);
-    visitRouteTo(15);
+    loadBoard(3);
+    solveRouteTo(19);
+    visitRouteTo(17);
     collectCapacitors(2);
-    game.spark = { ...game.board.route[15] };
-    game.hover = { ...game.board.route[18] };
-    game.boardStats = [{ time: 72.4, moves: 31, rotations: 17, caps: 3, capsTotal: 3, charge: 58 }];
-    game.bonusPoints = 174;
-    game.totalCaps = 5;
-    game.moves = 55;
-    game.rotations = 32;
-    game.boardMoves = 24;
+    game.spark = { ...game.board.route[17] };
+    game.hover = { ...game.board.route[20] };
+    game.boardStats = [
+      { time: 72.4, moves: 31, rotations: 17, caps: 3, capsTotal: 3, charge: 58 },
+      { time: 118.9, moves: 44, rotations: 26, caps: 3, capsTotal: 4, charge: 41 },
+      { time: 154.2, moves: 43, rotations: 28, caps: 4, capsTotal: 5, charge: 36 },
+    ];
+    game.bonusPoints = 405;
+    game.totalCaps = 12;
+    game.moves = 145;
+    game.rotations = 86;
+    game.boardMoves = 27;
     game.boardRotations = 15;
-    game.charge = 84;
-    game.boardTime = 64.3;
-    game.totalTime = 136.7;
+    game.charge = 121;
+    game.boardTime = 88.6;
+    game.totalTime = 434.1;
     game.state = 'play';
-    setMessage('Copper lit past the resistors — rotate the next tile!', 'info', 99);
+    setMessage('Diodes point home — current flows one way to OUT!', 'info', 99);
   } else if (kind === 'play') {
     loadBoard(2);
     solveRouteTo(9);
@@ -387,7 +480,7 @@ function stageShot(kind) {
     game.state = 'play';
     clearBoard();
   } else if (kind === 'complete') {
-    loadBoard(2);
+    loadBoard(3);
     solveRouteTo(game.board.route.length - 1);
     visitRouteTo(game.board.route.length - 1);
     collectCapacitors(4);
@@ -395,16 +488,17 @@ function stageShot(kind) {
     game.boardStats = [
       { time: 72.4, moves: 31, rotations: 17, caps: 3, capsTotal: 3, charge: 58 },
       { time: 118.9, moves: 44, rotations: 26, caps: 3, capsTotal: 4, charge: 41 },
+      { time: 154.2, moves: 43, rotations: 28, caps: 4, capsTotal: 5, charge: 36 },
     ];
-    game.moves = 118;
-    game.rotations = 71;
-    game.boardMoves = 43;
+    game.moves = 169;
+    game.rotations = 99;
+    game.boardMoves = 51;
     game.boardRotations = 28;
-    game.totalCaps = 10;
-    game.charge = 36;
-    game.boardTime = 154.2;
-    game.totalTime = 345.5;
-    game.bonusPoints = 297;
+    game.totalCaps = 15;
+    game.charge = 44;
+    game.boardTime = 168.4;
+    game.totalTime = 513.9;
+    game.bonusPoints = 405;
     game.state = 'play';
     clearBoard();
   } else {
@@ -431,6 +525,7 @@ function frame(now) {
       game.totalTime += dt;
       recomputeScore();
     }
+    if (game.hintTimer > 0) game.hintTimer -= dt;
     if (game.messageTimer > 0) {
       game.messageTimer -= dt;
       if (game.messageTimer <= 0) game.message = '';

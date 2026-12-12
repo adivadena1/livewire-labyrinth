@@ -6,6 +6,7 @@
 //   right-click / wheel rotate it counter-clockwise
 //   Q / E               rotate the hovered tile
 //   R restart board     P pause     M mute     Enter / Space advance
+//   H hint (pulse next route tile)     U / Z undo last step or rotation
 
 const MOVE_KEYS = {
   ArrowUp: 0,
@@ -37,6 +38,8 @@ export function attachInput(canvas, handlers) {
     else if (event.code === 'KeyR') handlers.onRestart();
     else if (event.code === 'KeyP') handlers.onPause();
     else if (event.code === 'KeyM') handlers.onMute();
+    else if (event.code === 'KeyH') handlers.onHint();
+    else if (event.code === 'KeyU' || event.code === 'KeyZ') handlers.onUndo();
     else if (event.code === 'Enter' || event.code === 'Space') {
       event.preventDefault();
       handlers.onAdvance();
