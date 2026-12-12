@@ -1,0 +1,61 @@
+# Livewire Labyrinth
+
+[![make.fun bounty](https://make.fun/badge/best-maze-game-20261212-1200.svg)](https://make.fun/bounty/best-maze-game-20261212-1200?ref=4cpfxftt)
+[![rank](https://make.fun/badge/best-maze-game-20261212-1200/adivadena1/livewire-labyrinth/rank.svg)](https://make.fun/bounty/best-maze-game-20261212-1200?ref=4cpfxftt)
+[![reward](https://make.fun/badge/best-maze-game-20261212-1200/adivadena1/livewire-labyrinth/reward.svg)](https://make.fun/bounty/best-maze-game-20261212-1200?ref=4cpfxftt)
+
+A circuit-board maze game for the [make.fun](https://make.fun/bounty/best-maze-game-20261212-1200?ref=4cpfxftt)
+"Make the best maze game" bounty. You are a spark on a printed circuit board:
+the copper traces are scrambled, and you rotate conductor tiles to light a
+live route from the **IN** terminal to the glowing **OUT** terminal, then ride
+the current home before your charge runs dry.
+
+## How to play
+
+- **WASD / arrow keys** — step the spark along lit copper.
+- **Mouse click / Q / E / wheel** — rotate a conductor tile (right-click turns
+  it the other way). Rotating re-routes the current instantly.
+- **R** restart board · **P** pause · **M** mute · **Enter** advance.
+
+Every step costs 1 charge and every rotation costs 2, so wrong turns and
+wasteful spinning genuinely hurt. Capacitor branches restore 26 charge but
+sit at the end of dead-end detours; resistor tiles drain 12 charge when
+stepped on, and later boards put them right on the route. Three boards —
+Copper Yard (13×7), Resistor Row (15×8) and Short-Circuit Spire (17×9) — get
+bigger, denser and meaner. The HUD counts time, moves and rotations, tracks
+charge and capacitors, and its map fills in as you explore. Final score
+combines board clears, capacitors, leftover charge, time, moves and
+rotations.
+
+Boards are generated from fixed seeds around a designed solution route, so
+every board is guaranteed solvable and identical on every load
+(`node tools/verify.mjs` proves it). No libraries, no assets, no network:
+plain canvas, ES modules and procedural WebAudio sound.
+
+## Run it
+
+```sh
+node serve.ts        # then open http://localhost:8080
+```
+
+Or serve the `game/` folder with any static HTTP server and open
+`game/index.html`. Screenshot states: `?shot=cover|play|clear|complete`.
+
+## Layout
+
+- `game/index.html` — the page (1280×480 canvas)
+- `game/src/config.js` — levels, costs, palette, layout
+- `game/src/prng.js` — deterministic seeded randomness
+- `game/src/boards.js` — board generation around a designed route
+- `game/src/circuit.js` — power flood-fill, stepping and rotation rules
+- `game/src/input.js` — keyboard and mouse
+- `game/src/render.js` — canvas rendering, HUD and minimap
+- `game/src/audio.js` — procedural WebAudio effects
+- `game/src/main.js` — game state, scoring and screenshot staging
+- `tools/verify.mjs` — deterministic solvability checks
+- `tools/render-shots.mjs` — headless screenshot capture
+- `main.ts` — hands `game/` and `screenshots/` in with a dossier
+
+## License
+
+MIT — see [LICENSE](LICENSE).

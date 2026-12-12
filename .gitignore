@@ -1,0 +1,7 @@
+input/
+out/
+output/
+transcripts.tar.gz
+node_modules/
+*.log
+.DS_Store
