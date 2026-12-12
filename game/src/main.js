@@ -25,6 +25,7 @@ const game = {
   sparkPixel: { x: 0, y: 0 },
   hover: null,
   visited: new Set(),
+  trail: [],
   charge: 0,
   moves: 0,
   rotations: 0,
@@ -143,6 +144,7 @@ function loadBoard(levelIndex) {
   game.board = generateBoard(levelIndex);
   game.spark = { ...game.board.start };
   game.visited = new Set([`${game.spark.x},${game.spark.y}`]);
+  game.trail = [{ ...game.spark }];
   game.charge = game.board.level.charge;
   game.capsCollected = 0;
   game.boardMoves = 0;
@@ -254,6 +256,7 @@ function tryStep(dirIndex) {
   game.boardMoves++;
   game.charge -= COSTS.move;
   game.visited.add(`${target.x},${target.y}`);
+  game.trail.push({ x: target.x, y: target.y });
   sounds.step();
   if (target.kind === 'capacitor' && !target.collected) {
     target.collected = true;
@@ -398,8 +401,16 @@ function stageShot(kind) {
     });
   };
   const visitRouteTo = (lastIndex) => {
+    game.trail = [];
     game.board.route.forEach((cell, i) => {
-      if (i <= lastIndex) game.visited.add(`${cell.x},${cell.y}`);
+      if (i <= lastIndex) {
+        game.visited.add(`${cell.x},${cell.y}`);
+        game.trail.push({ ...cell });
+        // Exploration fog lifts around everywhere the spark has been.
+        for (let dy = -2; dy <= 2; dy++)
+          for (let dx = -2; dx <= 2; dx++)
+            if (Math.abs(dx) + Math.abs(dy) <= 2) game.visited.add(`${cell.x + dx},${cell.y + dy}`);
+      }
     });
   };
   const collectCapacitors = (count) => {
@@ -465,20 +476,26 @@ function stageShot(kind) {
     game.state = 'play';
     setMessage('Dense board, thin charge — plan every rotation.', 'info', 99);
   } else if (kind === 'clear') {
-    loadBoard(0);
+    loadBoard(2);
     solveRouteTo(game.board.route.length - 1);
-    visitRouteTo(game.board.route.length - 1);
-    collectCapacitors(3);
-    game.spark = { ...game.board.exit };
-    game.moves = 31;
-    game.rotations = 17;
-    game.boardMoves = 31;
-    game.boardRotations = 17;
-    game.charge = 58;
-    game.boardTime = 72.4;
-    game.totalTime = 72.4;
+    visitRouteTo(game.board.route.length - 3);
+    collectCapacitors(4);
+    game.spark = { ...game.board.route[game.board.route.length - 3] };
+    game.boardStats = [
+      { time: 72.4, moves: 31, rotations: 17, caps: 3, capsTotal: 3, charge: 58 },
+      { time: 118.9, moves: 44, rotations: 26, caps: 3, capsTotal: 4, charge: 41 },
+    ];
+    game.bonusPoints = 297;
+    game.moves = 101;
+    game.rotations = 64;
+    game.boardMoves = 26;
+    game.boardRotations = 21;
+    game.totalCaps = 10;
+    game.charge = 67;
+    game.boardTime = 121.8;
+    game.totalTime = 313.1;
     game.state = 'play';
-    clearBoard();
+    setMessage('OUT IS LIVE — ride the current home!', 'info', 99);
   } else if (kind === 'complete') {
     loadBoard(3);
     solveRouteTo(game.board.route.length - 1);

@@ -266,7 +266,7 @@ function drawTerminal(ctx, tile, cx, cy, size, powered, now) {
   ctx.shadowColor = color;
   ctx.shadowBlur = isExit ? 18 : 10;
   ctx.beginPath();
-  ctx.arc(cx, cy, size * 0.34 * pulse, 0, Math.PI * 2);
+  ctx.arc(cx, cy, size * (isExit ? 0.46 : 0.34) * pulse, 0, Math.PI * 2);
   ctx.stroke();
   ctx.shadowBlur = 0;
   ctx.fillStyle = isExit ? COLORS.exitDark : 'rgba(4, 38, 34, 0.92)';
@@ -285,7 +285,7 @@ function drawTerminal(ctx, tile, cx, cy, size, powered, now) {
       ctx.closePath();
       ctx.fill();
     }
-    if (powered) text(ctx, 'LIVE!', cx, cy - size * 0.52, 14, COLORS.exit, 'center', '900');
+    text(ctx, powered ? 'OUT LIVE!' : 'EXIT', cx, cy - size * 0.62, 15, COLORS.exit, 'center', '900');
   }
   ctx.restore();
 }
@@ -333,6 +333,40 @@ function drawTiles(ctx, game, geo, now) {
     }
   }
 
+  // Exploration fog: copper the spark has never been near stays a dim
+  // silhouette; lit route and explored tiles read at full brightness, so
+  // the board visibly fills in as the run explores it.
+  for (const row of board.tiles) {
+    for (const tile of row) {
+      if (tile.kind === 'exit' || tile.kind === 'start') continue;
+      const seen = game.visited.has(`${tile.x},${tile.y}`);
+      const near = Math.abs(tile.x - game.spark.x) + Math.abs(tile.y - game.spark.y) <= 2;
+      if (seen || near || isPowered(game.powered, tile)) continue;
+      const { x: cx, y: cy } = tileCenter(geo, tile.x, tile.y);
+      ctx.fillStyle = 'rgba(2, 8, 16, 0.62)';
+      roundedRect(ctx, cx - geo.tile / 2 + 1, cy - geo.tile / 2 + 1, geo.tile - 2, geo.tile - 2, 7);
+      ctx.fill();
+    }
+  }
+  // Trail of the route actually travelled, glowing over the copper.
+  if (game.trail && game.trail.length > 1) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(46, 230, 200, 0.85)';
+    ctx.lineWidth = Math.max(3, geo.tile * 0.1);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.shadowColor = COLORS.teal;
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    game.trail.forEach((cell, i) => {
+      const { x, y } = tileCenter(geo, cell.x, cell.y);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    ctx.restore();
+  }
+
   // Hover highlight with rotate arrows on any tile the mouse can turn.
   if (game.hover && game.state === 'play') {
     const tile = board.tiles[game.hover.y]?.[game.hover.x];
@@ -378,7 +412,7 @@ function drawHintRing(ctx, game, geo, now) {
 
 function drawSpark(ctx, game, geo, now) {
   const { x, y } = game.sparkPixel;
-  const r = geo.tile * 0.3;
+  const r = geo.tile * 0.38;
   const flicker = 1 + Math.sin(now * 0.02) * 0.08;
   ctx.save();
   const glow = ctx.createRadialGradient(x, y, 0, x, y, r * 2.6);
