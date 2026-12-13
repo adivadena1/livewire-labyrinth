@@ -8,7 +8,10 @@ A circuit-board maze game for the [make.fun](https://make.fun/bounty/best-maze-g
 "Make the best maze game" bounty. You are a spark on a printed circuit board:
 the copper traces are scrambled, and you rotate conductor tiles to light a
 live route from the **IN** terminal to the glowing **OUT** terminal, then ride
-the current home before your charge runs dry.
+the current home before your charge runs dry. OUT is barred by a locked
+gate: every board hides one gold **fuse key** on a dead-end branch, and a
+**short-circuit warden** rides the route hunting your trail — wasteful
+spinning gives it time to catch you (-18 charge, -200 score).
 
 ## How to play
 
@@ -29,8 +32,8 @@ and meaner, and the Vault adds diode tiles that pass current tail-to-arrow
 only: lining the copper up is not enough, every arrow must point home, and
 a reversed diode is a wall. The HUD counts time, moves and rotations,
 tracks charge and capacitors, and its map fills in as you explore. Final
-score combines board clears, capacitors, leftover charge, time, moves,
-rotations, hints and undos.
+score combines board clears, capacitors, fuse bonuses, leftover charge,
+time, moves, rotations, hints, undos and warden catches.
 
 Boards are generated from fixed seeds around a designed solution route, so
 every board is guaranteed solvable and identical on every load
@@ -53,6 +56,7 @@ Or serve the `game/` folder with any static HTTP server and open
 - `game/src/prng.js` — deterministic seeded randomness
 - `game/src/boards.js` — board generation around a designed route
 - `game/src/circuit.js` — power flood-fill, stepping and rotation rules
+- `game/src/warden-and-fuse.js` — fuse key, locked OUT gate, warden hunt
 - `game/src/input.js` — keyboard and mouse
 - `game/src/render.js` — canvas rendering, HUD and minimap
 - `game/src/audio.js` — procedural WebAudio effects

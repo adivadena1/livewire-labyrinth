@@ -46,9 +46,10 @@ export const LEVELS = [
     capacitors: 3,
     resistors: 2,
     pathResistors: 0,
-    charge: 115,
+    charge: 135,
     parSeconds: 75,
-    blurb: 'Learn the copper: rotate tiles, light the route, reach OUT.',
+    blurb: 'Grab the gold fuse, light the route, unlock OUT.',
+    theme: { plateA: '#11334a', plateB: '#0e2b40', glow: '#0a2438', accent: '#2ee6c8' },
   },
   {
     name: 'RESISTOR ROW',
@@ -59,9 +60,10 @@ export const LEVELS = [
     capacitors: 4,
     resistors: 4,
     pathResistors: 1,
-    charge: 135,
+    charge: 155,
     parSeconds: 105,
-    blurb: 'Resistors sit on the route now. Capacitors pay the toll.',
+    blurb: 'Resistors on the route, a warden on your trail. Fuse first.',
+    theme: { plateA: '#0f3a2e', plateB: '#0b2f28', glow: '#07332a', accent: '#7dff9a' },
   },
   {
     name: 'SHORT-CIRCUIT SPIRE',
@@ -72,9 +74,10 @@ export const LEVELS = [
     capacitors: 5,
     resistors: 6,
     pathResistors: 2,
-    charge: 155,
+    charge: 175,
     parSeconds: 140,
-    blurb: 'A dense board, thin charge, and shorts everywhere. Plan ahead.',
+    blurb: 'Dense board, hunting warden, locked OUT. Plan the fuse detour.',
+    theme: { plateA: '#2c1e4a', plateB: '#241842', glow: '#1d1240', accent: '#c792ff' },
   },
   {
     name: 'OVERCLOCK VAULT',
@@ -86,9 +89,10 @@ export const LEVELS = [
     resistors: 8,
     pathResistors: 3,
     diodes: 3,
-    charge: 185,
+    charge: 205,
     parSeconds: 175,
-    blurb: 'Diodes conduct one way only. Point every arrow home.',
+    blurb: 'Diodes one way, warden hunting, OUT locked. Fuse, then home.',
+    theme: { plateA: '#3d1e33', plateB: '#33182c', glow: '#2a0f2e', accent: '#ff7ab8' },
   },
 ];
 
@@ -98,6 +102,8 @@ export const COSTS = {
   resistor: 12, //   extra charge drained stepping on a resistor
   capacitor: 26, //  charge restored by collecting a capacitor
   hint: 5, //        charge spent asking the board to pulse the next tile
+  wardenHit: 18, //  charge drained when the short-circuit warden catches you
+  wardenEvery: 4, // spark actions between warden steps along the route
 };
 
 export const SCORE = {
@@ -109,6 +115,8 @@ export const SCORE = {
   retryPenalty: 300,
   hintPenalty: 150,
   undoPenalty: 25,
+  fuseBonus: 350,
+  wardenPenalty: 200,
 };
 
 export const COLORS = {
@@ -138,4 +146,6 @@ export const COLORS = {
   faint: '#5f87a0',
   danger: '#ff5470',
   visitedWash: 'rgba(46, 230, 200, 0.10)',
+  fuse: '#ffe45e',
+  warden: '#ff3860',
 };

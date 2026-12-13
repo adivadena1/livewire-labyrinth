@@ -10,6 +10,7 @@ import { canStep, computePoweredTiles, exitIsPowered, isPowered, isRotatable, ro
 import { attachInput } from './input.js';
 import { boardGeometry, drawGame, pointToTile, tileCenter } from './render.js';
 import { isMuted, sounds, toggleMute, unlockAudio } from './audio.js';
+import { exitUnlocked, wardenCaught, wardenStep } from './warden-and-fuse.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -42,6 +43,10 @@ const game = {
   undos: 0,
   hintTile: null,
   hintTimer: 0,
+  hasFuse: false,
+  wardenIndex: 0,
+  wardenActions: 0,
+  wardenHits: 0,
   history: [],
   boardStats: [],
   particles: [],
@@ -87,6 +92,10 @@ function snapshot() {
     capsCollected: game.capsCollected,
     totalCaps: game.totalCaps,
     visited: [...game.visited],
+    hasFuse: game.hasFuse,
+    wardenIndex: game.wardenIndex,
+    wardenActions: game.wardenActions,
+    bonusPoints: game.bonusPoints,
   });
   if (game.history.length > 60) game.history.shift();
 }
@@ -109,6 +118,10 @@ function undo() {
   game.capsCollected = snap.capsCollected;
   game.totalCaps = snap.totalCaps;
   game.visited = new Set(snap.visited);
+  game.hasFuse = snap.hasFuse;
+  game.wardenIndex = snap.wardenIndex;
+  game.wardenActions = snap.wardenActions;
+  game.bonusPoints = snap.bonusPoints;
   game.undos++;
   refreshPower();
   snapSparkToCell();
@@ -155,6 +168,9 @@ function loadBoard(levelIndex) {
   game.history = [];
   game.hintTile = null;
   game.hintTimer = 0;
+  game.hasFuse = false;
+  game.wardenIndex = game.board.wardenSpawnIndex;
+  game.wardenActions = 0;
   refreshPower();
   snapSparkToCell();
   setMessage(game.board.level.blurb, 'info', 5);
@@ -170,6 +186,7 @@ function resetRun() {
   game.retries = 0;
   game.hints = 0;
   game.undos = 0;
+  game.wardenHits = 0;
   game.boardStats = [];
   loadBoard(0);
 }
@@ -228,6 +245,27 @@ function clearBoard() {
   recomputeScore();
 }
 
+// Every few spark actions the warden rides one route cell closer. A catch
+// drains charge and score, then the warden recoils to its spawn so the run
+// stays recoverable — pressure, not a hard fail.
+function wardenTick() {
+  if (game.state !== 'play') return;
+  game.wardenActions++;
+  if (game.wardenActions % COSTS.wardenEvery !== 0) return;
+  game.wardenIndex = wardenStep(game.board, game.wardenIndex, game.spark);
+  if (!wardenCaught(game.board, game.wardenIndex, game.spark)) return;
+  game.wardenHits++;
+  game.charge -= COSTS.wardenHit;
+  game.bonusPoints -= SCORE.wardenPenalty;
+  game.shake = Math.max(game.shake, 7);
+  game.wardenIndex = game.board.wardenSpawnIndex;
+  setMessage(`Warden catch! -${COSTS.wardenHit} charge, -${SCORE.wardenPenalty} score.`, 'bad', 2.8);
+  sounds.resistor();
+  burst(game.sparkPixel.x, game.sparkPixel.y, COLORS.warden, 24, 170);
+  recomputeScore();
+  checkCharge();
+}
+
 function tryStep(dirIndex) {
   if (game.state !== 'play') return;
   unlockAudio();
@@ -266,6 +304,13 @@ function tryStep(dirIndex) {
     setMessage(`Capacitor! +${COSTS.capacitor} charge`, 'info', 2.2);
     sounds.capacitor();
     burst(game.sparkPixel.x, game.sparkPixel.y, COLORS.capacitor, 20, 140);
+  } else if (target.kind === 'fuse' && !target.collected) {
+    target.collected = true;
+    game.hasFuse = true;
+    game.bonusPoints += SCORE.fuseBonus;
+    setMessage('FUSE KEY! OUT gate unlocked — ride home!', 'info', 3);
+    sounds.capacitor();
+    burst(game.sparkPixel.x, game.sparkPixel.y, COLORS.fuse, 26, 160);
   } else if (target.kind === 'resistor') {
     game.charge -= COSTS.resistor;
     setMessage(`Resistor drain! -${COSTS.resistor} charge`, 'bad', 2.2);
@@ -275,10 +320,17 @@ function tryStep(dirIndex) {
   }
   recomputeScore();
   if (target.kind === 'exit') {
+    if (!exitUnlocked(game.hasFuse)) {
+      setMessage('OUT is LOCKED — grab the gold fuse first!', 'bad', 2.8);
+      sounds.blocked();
+      game.shake = Math.max(game.shake, 4);
+      wardenTick();
+      return;
+    }
     clearBoard();
     return;
   }
-  checkCharge();
+  if (!checkCharge()) wardenTick();
 }
 
 function tryRotate(tile, steps) {
@@ -314,7 +366,7 @@ function tryRotate(tile, steps) {
     setMessage('You cut your own current! Rotate it back.', 'bad', 2.6);
   }
   recomputeScore();
-  checkCharge();
+  if (!checkCharge()) wardenTick();
 }
 
 function retryBoard() {
@@ -448,11 +500,14 @@ function stageShot(kind) {
     game.rotations = 86;
     game.boardMoves = 27;
     game.boardRotations = 15;
-    game.charge = 121;
+    game.charge = 141;
     game.boardTime = 88.6;
     game.totalTime = 434.1;
+    game.hasFuse = false;
+    game.wardenIndex = 24;
+    game.visited.add(`${game.board.fuse.x},${game.board.fuse.y}`);
     game.state = 'play';
-    setMessage('Diodes point home — current flows one way to OUT!', 'info', 99);
+    setMessage('Grab the gold FUSE — OUT locked, warden hunting!', 'bad', 99);
   } else if (kind === 'play') {
     loadBoard(2);
     solveRouteTo(9);
@@ -470,11 +525,14 @@ function stageShot(kind) {
     game.rotations = 51;
     game.boardMoves = 12;
     game.boardRotations = 8;
-    game.charge = 118;
+    game.charge = 138;
     game.boardTime = 41.7;
     game.totalTime = 233.0;
+    game.hasFuse = true;
+    tileAt(game.board, game.board.fuse.x, game.board.fuse.y).collected = true;
+    game.wardenIndex = 10;
     game.state = 'play';
-    setMessage('Dense board, thin charge — plan every rotation.', 'info', 99);
+    setMessage('Fuse carried — outrun the warden to OUT!', 'info', 99);
   } else if (kind === 'clear') {
     loadBoard(2);
     solveRouteTo(game.board.route.length - 1);
@@ -494,8 +552,11 @@ function stageShot(kind) {
     game.charge = 67;
     game.boardTime = 121.8;
     game.totalTime = 313.1;
+    game.hasFuse = true;
+    tileAt(game.board, game.board.fuse.x, game.board.fuse.y).collected = true;
+    game.wardenIndex = 14;
     game.state = 'play';
-    setMessage('OUT IS LIVE — ride the current home!', 'info', 99);
+    setMessage('FUSE IN — OUT IS LIVE, ride home!', 'info', 99);
   } else if (kind === 'complete') {
     loadBoard(3);
     solveRouteTo(game.board.route.length - 1);
@@ -516,6 +577,8 @@ function stageShot(kind) {
     game.boardTime = 168.4;
     game.totalTime = 513.9;
     game.bonusPoints = 405;
+    game.hasFuse = true;
+    tileAt(game.board, game.board.fuse.x, game.board.fuse.y).collected = true;
     game.state = 'play';
     clearBoard();
   } else {

@@ -51,9 +51,9 @@ function text(ctx, value, x, y, size, color, align = 'left', weight = '700') {
   ctx.fillText(value, x, y);
 }
 
-function drawBackground(ctx) {
+function drawBackground(ctx, game) {
   const gradient = ctx.createRadialGradient(430, 230, 80, 430, 230, 900);
-  gradient.addColorStop(0, COLORS.bgGlow);
+  gradient.addColorStop(0, game.board.level.theme?.glow ?? COLORS.bgGlow);
   gradient.addColorStop(1, COLORS.bg);
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, VIEW.width, VIEW.height);
@@ -290,6 +290,108 @@ function drawTerminal(ctx, tile, cx, cy, size, powered, now) {
   ctx.restore();
 }
 
+function drawFuseIcon(ctx, cx, cy, size, collected, now) {
+  if (collected) return;
+  const bob = Math.sin(now * 0.006 + cx) * size * 0.03;
+  ctx.save();
+  ctx.shadowColor = COLORS.fuse;
+  ctx.shadowBlur = 18;
+  ctx.fillStyle = 'rgba(46, 34, 2, 0.95)';
+  ctx.beginPath();
+  ctx.arc(cx, cy + bob, size * 0.34, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = COLORS.fuse;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  // Gold fuse key: ring, shaft and teeth — reads as a key at any size.
+  ctx.strokeStyle = COLORS.fuse;
+  ctx.lineWidth = Math.max(3.5, size * 0.09);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(cx - size * 0.14, cy + bob, size * 0.13, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx - size * 0.02, cy + bob);
+  ctx.lineTo(cx + size * 0.26, cy + bob);
+  ctx.moveTo(cx + size * 0.16, cy + bob);
+  ctx.lineTo(cx + size * 0.16, cy + size * 0.16 + bob);
+  ctx.moveTo(cx + size * 0.26, cy + bob);
+  ctx.lineTo(cx + size * 0.26, cy + size * 0.2 + bob);
+  ctx.stroke();
+  text(ctx, 'FUSE', cx, cy - size * 0.52 + bob, Math.max(12, size * 0.3), COLORS.fuse, 'center', '900');
+  ctx.restore();
+}
+
+function drawWarden(ctx, game, geo, now) {
+  const cell = game.board.route[game.wardenIndex];
+  if (!cell) return;
+  const { x: cx, y: cy } = tileCenter(geo, cell.x, cell.y);
+  const size = geo.tile;
+  const pulse = 1 + Math.sin(now * 0.01) * 0.08;
+  ctx.save();
+  ctx.strokeStyle = COLORS.warden;
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([6, 5]);
+  ctx.beginPath();
+  ctx.arc(cx, cy, size * 0.52 * pulse, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.shadowColor = COLORS.warden;
+  ctx.shadowBlur = 20;
+  ctx.fillStyle = '#3d0214';
+  ctx.beginPath();
+  ctx.arc(cx, cy, size * 0.36 * pulse, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = COLORS.warden;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  // Spikes + one hunting eye.
+  ctx.fillStyle = COLORS.warden;
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + now * 0.001;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * size * 0.34, cy + Math.sin(a) * size * 0.34);
+    ctx.lineTo(cx + Math.cos(a + 0.22) * size * 0.34, cy + Math.sin(a + 0.22) * size * 0.34);
+    ctx.lineTo(cx + Math.cos(a + 0.11) * size * 0.5, cy + Math.sin(a + 0.11) * size * 0.5);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(cx, cy, size * 0.17, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = COLORS.warden;
+  ctx.beginPath();
+  ctx.arc(cx, cy, size * 0.09, 0, Math.PI * 2);
+  ctx.fill();
+  text(ctx, 'WARDEN', cx, cy - size * 0.68, Math.max(11, size * 0.28), COLORS.warden, 'center', '900');
+  ctx.restore();
+}
+
+function drawExitGate(ctx, game, geo) {
+  if (game.hasFuse) return;
+  const { x: cx, y: cy } = tileCenter(geo, game.board.exit.x, game.board.exit.y);
+  const size = geo.tile;
+  ctx.save();
+  ctx.strokeStyle = COLORS.fuse;
+  ctx.lineWidth = Math.max(3, size * 0.08);
+  ctx.lineCap = 'round';
+  for (const dx of [-0.24, 0, 0.24]) {
+    ctx.beginPath();
+    ctx.moveTo(cx + dx * size, cy - size * 0.42);
+    ctx.lineTo(cx + dx * size, cy + size * 0.42);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(cx - size * 0.38, cy);
+  ctx.lineTo(cx + size * 0.38, cy);
+  ctx.stroke();
+  text(ctx, 'LOCKED', cx, cy + size * 0.66, Math.max(11, size * 0.28), COLORS.fuse, 'center', '900');
+  ctx.restore();
+}
+
 function drawTiles(ctx, game, geo, now) {
   const { board } = game;
   // Board backing plate.
@@ -308,7 +410,8 @@ function drawTiles(ctx, game, geo, now) {
         drawBlocker(ctx, cx, cy, size);
         continue;
       }
-      ctx.fillStyle = (tile.x + tile.y) % 2 === 0 ? COLORS.plateA : COLORS.plateB;
+      const theme = board.level.theme ?? {};
+      ctx.fillStyle = (tile.x + tile.y) % 2 === 0 ? (theme.plateA ?? COLORS.plateA) : (theme.plateB ?? COLORS.plateB);
       roundedRect(ctx, cx - size / 2 + 2, cy - size / 2 + 2, size - 4, size - 4, 7);
       ctx.fill();
       ctx.strokeStyle = COLORS.plateEdge;
@@ -324,7 +427,8 @@ function drawTiles(ctx, game, geo, now) {
         ctx.fill();
       }
       const powered = drawTraces(ctx, game, tile, cx, cy, size, now);
-      if (tile.kind === 'capacitor') drawCapacitorIcon(ctx, cx, cy, size, tile.collected, now);
+      if (tile.kind === 'fuse') drawFuseIcon(ctx, cx, cy, size, tile.collected, now);
+      else if (tile.kind === 'capacitor') drawCapacitorIcon(ctx, cx, cy, size, tile.collected, now);
       else if (tile.kind === 'resistor') drawResistorIcon(ctx, cx, cy, size);
       else if (tile.kind === 'diode') drawDiodeIcon(ctx, tile, cx, cy, size, powered);
       else if (tile.kind === 'start' || tile.kind === 'exit') {
@@ -338,7 +442,7 @@ function drawTiles(ctx, game, geo, now) {
   // the board visibly fills in as the run explores it.
   for (const row of board.tiles) {
     for (const tile of row) {
-      if (tile.kind === 'exit' || tile.kind === 'start') continue;
+      if (tile.kind === 'exit' || tile.kind === 'start' || tile.kind === 'fuse') continue;
       const seen = game.visited.has(`${tile.x},${tile.y}`);
       const near = Math.abs(tile.x - game.spark.x) + Math.abs(tile.y - game.spark.y) <= 2;
       if (seen || near || isPowered(game.powered, tile)) continue;
@@ -366,6 +470,9 @@ function drawTiles(ctx, game, geo, now) {
     ctx.stroke();
     ctx.restore();
   }
+
+  drawExitGate(ctx, game, geo);
+  drawWarden(ctx, game, geo, now);
 
   // Hover highlight with rotate arrows on any tile the mouse can turn.
   if (game.hover && game.state === 'play') {
@@ -466,7 +573,7 @@ function drawParticles(ctx, game) {
 
 function drawMinimap(ctx, game, x, y, width) {
   const { board } = game;
-  const cell = Math.min(width / board.cols, 86 / board.rows);
+  const cell = Math.min(width / board.cols, 72 / board.rows);
   const mapW = cell * board.cols;
   const mapH = cell * board.rows;
   const ox = x + (width - mapW) / 2;
@@ -503,6 +610,19 @@ function drawMinimap(ctx, game, x, y, width) {
         ctx.fill();
       }
     }
+  }
+  if (board.fuse && !game.hasFuse) {
+    ctx.fillStyle = COLORS.fuse;
+    ctx.beginPath();
+    ctx.arc(ox + (board.fuse.x + 0.5) * cell, y + (board.fuse.y + 0.5) * cell, cell * 0.32, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const wCell = board.route[game.wardenIndex];
+  if (wCell) {
+    ctx.fillStyle = COLORS.warden;
+    ctx.beginPath();
+    ctx.arc(ox + (wCell.x + 0.5) * cell, y + (wCell.y + 0.5) * cell, cell * 0.32, 0, Math.PI * 2);
+    ctx.fill();
   }
   // Spark marker on the map.
   ctx.fillStyle = '#ffffff';
@@ -576,7 +696,17 @@ function drawPanel(ctx, game) {
     ctx.fill();
   }
 
-  const afterMap = drawMinimap(ctx, game, inner, y + 248, innerW);
+  text(
+    ctx,
+    game.hasFuse ? 'FUSE KEY: CARRIED — OUT UNLOCKED' : 'FUSE KEY: FIND THE GOLD FUSE!',
+    inner,
+    y + 230,
+    14.5,
+    game.hasFuse ? COLORS.exit : COLORS.fuse,
+    'left',
+    '900',
+  );
+  const afterMap = drawMinimap(ctx, game, inner, y + 266, innerW);
 
   // Legend, two columns.
   const legendY = afterMap + 8;
@@ -585,8 +715,8 @@ function drawPanel(ctx, game) {
     [COLORS.exit, 'OUT terminal'],
     [COLORS.capacitor, `capacitor +${COSTS.capacitor}`],
     [COLORS.resistor, `resistor -${COSTS.resistor}`],
-    [COLORS.diode, 'diode: one way only'],
-    [COLORS.copperBright, 'cross: free rotation'],
+    [COLORS.fuse, 'fuse unlocks OUT'],
+    [COLORS.warden, 'warden hunts you'],
   ];
   legend.forEach(([color, label], i) => {
     const lx = inner + (i % 2) * 168;
@@ -612,12 +742,10 @@ function drawPanel(ctx, game) {
   );
 }
 
-function overlayPanel(ctx, title, titleColor) {
-  const w = 600;
-  const h = 308;
+function overlayPanel(ctx, title, titleColor, w = 600, h = 308) {
   const x = MAZE_AREA.x + (MAZE_AREA.width - w) / 2;
   const y = MAZE_AREA.y + (MAZE_AREA.height - h) / 2;
-  ctx.fillStyle = 'rgba(3, 12, 22, 0.62)';
+  ctx.fillStyle = 'rgba(3, 12, 22, 0.45)';
   ctx.fillRect(MAZE_AREA.x, MAZE_AREA.y, MAZE_AREA.width, MAZE_AREA.height);
   ctx.fillStyle = 'rgba(8, 30, 48, 0.97)';
   roundedRect(ctx, x, y, w, h, 18);
@@ -672,14 +800,14 @@ function drawClearOverlay(ctx, game) {
 }
 
 function drawCompleteOverlay(ctx, game) {
-  const p = overlayPanel(ctx, 'CIRCUIT COMPLETE!', COLORS.powered);
-  text(ctx, `All ${LEVELS.length} boards lit. The current runs clean.`, p.cx, p.y + 80, 16.5, COLORS.muted, 'center', '600');
+  const p = overlayPanel(ctx, 'CIRCUIT COMPLETE!', COLORS.powered, 540, 272);
+  text(ctx, `All ${LEVELS.length} boards lit. The current runs clean.`, p.cx, p.y + 72, 16.5, COLORS.muted, 'center', '600');
   game.boardStats.forEach((stats, i) => {
     text(
       ctx,
       `Board ${i + 1}   ${formatTime(stats.time)}   ·   ${stats.moves} moves   ·   ${stats.rotations} rotations   ·   ${stats.caps}/${stats.capsTotal} caps`,
       p.cx,
-      p.y + 110 + i * 24,
+      p.y + 96 + i * 21,
       17,
       COLORS.text,
       'center',
@@ -690,14 +818,14 @@ function drawCompleteOverlay(ctx, game) {
     ctx,
     `TOTAL ${formatTime(game.totalTime)} · ${game.moves} MOVES · ${game.rotations} ROTATIONS`,
     p.cx,
-    p.y + 110 + game.boardStats.length * 24 + 4,
+    p.y + 96 + game.boardStats.length * 21 + 6,
     17,
     COLORS.teal,
     'center',
     '800',
   );
-  text(ctx, `FINAL SCORE ${Math.max(0, Math.round(game.score))}`, p.cx, p.y + p.h - 72, 30, COLORS.powered, 'center', '900');
-  text(ctx, 'Press Enter or click to play again', p.cx, p.y + p.h - 34, 15, COLORS.muted, 'center', '600');
+  text(ctx, `FINAL SCORE ${Math.max(0, Math.round(game.score))}`, p.cx, p.y + p.h - 58, 30, COLORS.powered, 'center', '900');
+  text(ctx, 'Press Enter or click to play again', p.cx, p.y + p.h - 26, 15, COLORS.muted, 'center', '600');
 }
 
 function drawFailedOverlay(ctx, game) {
@@ -722,7 +850,7 @@ export function drawGame(ctx, game, now) {
   if (game.shake > 0) {
     ctx.translate((Math.random() - 0.5) * game.shake, (Math.random() - 0.5) * game.shake);
   }
-  drawBackground(ctx);
+  drawBackground(ctx, game);
   drawHeader(ctx, game);
   drawTiles(ctx, game, geo, now);
   drawHintRing(ctx, game, geo, now);

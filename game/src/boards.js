@@ -103,6 +103,7 @@ function makeTile(x, y) {
 function placeBranches(rng, board, route, level) {
   const claimed = new Set(route.map((c) => key(c.x, c.y)));
   const branchKinds = [
+    'fuse', // one gold fuse key per board: OUT stays locked without it
     ...Array(level.capacitors).fill('capacitor'),
     ...Array(level.resistors).fill('resistor'),
     'wire',
@@ -129,10 +130,11 @@ function placeBranches(rng, board, route, level) {
         const branch = board.tiles[by][bx];
         branch.kind = kind;
         const backBit = dir.opposite;
-        if (kind === 'capacitor') {
+        if (kind === 'capacitor' || kind === 'fuse') {
           branch.shape = 'end';
           branch.solutionRot = rotationForMask('end', backBit);
-          placedCapacitors++;
+          if (kind === 'capacitor') placedCapacitors++;
+          else board.fuse = { x: bx, y: by, anchorIndex: index };
         } else {
           // Resistor and decoy branches bend onward, tempting a shortcut.
           const onward = pickRandom(rng, DIRS.filter((d) => d.bit !== backBit));
@@ -242,7 +244,7 @@ function scrambleBoard(rng, board) {
   const scrambles = [];
   for (const row of board.tiles) {
     for (const tile of row) {
-      const isBranch = tile.kind === 'capacitor' || tile.kind === 'resistor';
+      const isBranch = tile.kind === 'capacitor' || tile.kind === 'resistor' || tile.kind === 'fuse';
       if ((tile.onPath && tile.kind !== 'start' && tile.kind !== 'exit') || isBranch) {
         scrambles.push(tile);
       }
@@ -276,6 +278,8 @@ export function generateBoard(levelIndex) {
     tiles: [],
     branchPorts: new Map(),
     capacitorsTotal: 0,
+    fuse: null,
+    wardenSpawnIndex: 0,
   };
   for (let y = 0; y < board.rows; y++) {
     const row = [];
@@ -291,6 +295,8 @@ export function generateBoard(levelIndex) {
   fillDecoysAndBlockers(rng, board, claimed, level);
   markDiodes(rng, board, route, level);
   markPathResistors(rng, board, route, level);
+  // The short-circuit warden spawns down-route and hunts back along it.
+  board.wardenSpawnIndex = Math.min(route.length - 3, Math.floor(route.length * 0.72));
   scrambleBoard(rng, board);
   delete board.branchPorts;
   return board;

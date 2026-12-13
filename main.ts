@@ -5,7 +5,9 @@
 // judge reads, with the vendored make.fun library. The game is a circuit-board maze: a spark
 // rides lit copper across four boards while the player rotates conductor tiles to connect the
 // IN terminal to OUT, spending charge on steps and rotations, collecting capacitors,
-// avoiding resistors and pointing one-way diodes home, against the clock with every move counted.
+// avoiding resistors, pointing one-way diodes home, grabbing each board's gold fuse key to
+// unlock the barred OUT gate, and outrunning the short-circuit warden that hunts the route,
+// against the clock with every move counted.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
