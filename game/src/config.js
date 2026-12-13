@@ -3,8 +3,9 @@
 // numbers that balance the game live in exactly one place.
 
 export const VIEW = { width: 1280, height: 480 };
-export const MAZE_AREA = { x: 16, y: 52, width: 884, height: 412 };
-export const PANEL = { x: 916, y: 16, width: 348, height: 448 };
+// Full-bleed chamber: the maze owns the frame. Only a slim status strip
+// above it and a one-line control strip below it remain outside the board.
+export const MAZE_AREA = { x: 10, y: 50, width: 1260, height: 410 };
 
 // Direction order is clockwise from north; bit flags let a tile's ports be a
 // 4-bit mask that rotates with a shift.
@@ -39,58 +40,58 @@ export function tileMask(tile) {
 export const LEVELS = [
   {
     name: 'COPPER YARD',
-    cols: 13,
+    cols: 20,
     rows: 7,
     seed: 12072026,
-    blockers: 7,
+    blockers: 11,
     capacitors: 3,
     resistors: 2,
     pathResistors: 0,
-    charge: 135,
-    parSeconds: 75,
+    charge: 165,
+    parSeconds: 90,
     blurb: 'Grab the gold fuse, light the route, unlock OUT.',
     theme: { plateA: '#11334a', plateB: '#0e2b40', glow: '#0a2438', accent: '#2ee6c8' },
   },
   {
     name: 'RESISTOR ROW',
-    cols: 15,
+    cols: 23,
     rows: 8,
     seed: 48151623,
-    blockers: 15,
+    blockers: 21,
     capacitors: 4,
     resistors: 4,
     pathResistors: 1,
-    charge: 155,
-    parSeconds: 105,
+    charge: 195,
+    parSeconds: 120,
     blurb: 'Resistors on the route, a warden on your trail. Fuse first.',
     theme: { plateA: '#0f3a2e', plateB: '#0b2f28', glow: '#07332a', accent: '#7dff9a' },
   },
   {
     name: 'SHORT-CIRCUIT SPIRE',
-    cols: 17,
+    cols: 25,
     rows: 9,
     seed: 99887766,
-    blockers: 24,
+    blockers: 31,
     capacitors: 5,
     resistors: 6,
     pathResistors: 2,
-    charge: 175,
-    parSeconds: 140,
+    charge: 210,
+    parSeconds: 155,
     blurb: 'Dense board, hunting warden, locked OUT. Plan the fuse detour.',
     theme: { plateA: '#2c1e4a', plateB: '#241842', glow: '#1d1240', accent: '#c792ff' },
   },
   {
     name: 'OVERCLOCK VAULT',
-    cols: 19,
-    rows: 10,
+    cols: 27,
+    rows: 9,
     seed: 77700113,
-    blockers: 34,
+    blockers: 39,
     capacitors: 6,
     resistors: 8,
     pathResistors: 3,
     diodes: 3,
-    charge: 205,
-    parSeconds: 175,
+    charge: 240,
+    parSeconds: 190,
     blurb: 'Diodes one way, warden hunting, OUT locked. Fuse, then home.',
     theme: { plateA: '#3d1e33', plateB: '#33182c', glow: '#2a0f2e', accent: '#ff7ab8' },
   },
@@ -129,8 +130,8 @@ export const COLORS = {
   plateEdge: '#1a4258',
   blocker: '#050d16',
   blockerStripe: '#12283a',
-  copperDark: '#7c4f2a',
-  copper: '#b57a3e',
+  copperDark: '#96602f',
+  copper: '#c98a45',
   copperBright: '#e8a558',
   powered: '#ffd34d',
   poweredCore: '#fff3c4',

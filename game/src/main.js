@@ -484,10 +484,10 @@ function stageShot(kind) {
 
   if (kind === 'cover') {
     loadBoard(3);
-    solveRouteTo(19);
-    visitRouteTo(17);
+    solveRouteTo(13);
+    visitRouteTo(10);
     collectCapacitors(2);
-    game.spark = { ...game.board.route[17] };
+    game.spark = { ...game.board.route[10] };
     game.hover = { ...game.board.route[20] };
     game.boardStats = [
       { time: 72.4, moves: 31, rotations: 17, caps: 3, capsTotal: 3, charge: 58 },
@@ -500,7 +500,7 @@ function stageShot(kind) {
     game.rotations = 86;
     game.boardMoves = 27;
     game.boardRotations = 15;
-    game.charge = 141;
+    game.charge = 176;
     game.boardTime = 88.6;
     game.totalTime = 434.1;
     game.hasFuse = false;
@@ -510,11 +510,11 @@ function stageShot(kind) {
     setMessage('Grab the gold FUSE — OUT locked, warden hunting!', 'bad', 99);
   } else if (kind === 'play') {
     loadBoard(2);
-    solveRouteTo(9);
-    visitRouteTo(7);
+    solveRouteTo(32);
+    visitRouteTo(30);
     collectCapacitors(1);
-    game.spark = { ...game.board.route[7] };
-    game.hover = { ...game.board.route[11] };
+    game.spark = { ...game.board.route[30] };
+    game.hover = { ...game.board.route[34] };
     game.boardStats = [
       { time: 72.4, moves: 31, rotations: 17, caps: 3, capsTotal: 3, charge: 58 },
       { time: 118.9, moves: 44, rotations: 26, caps: 3, capsTotal: 4, charge: 41 },
@@ -525,12 +525,12 @@ function stageShot(kind) {
     game.rotations = 51;
     game.boardMoves = 12;
     game.boardRotations = 8;
-    game.charge = 138;
+    game.charge = 132;
     game.boardTime = 41.7;
     game.totalTime = 233.0;
     game.hasFuse = true;
     tileAt(game.board, game.board.fuse.x, game.board.fuse.y).collected = true;
-    game.wardenIndex = 10;
+    game.wardenIndex = 27;
     game.state = 'play';
     setMessage('Fuse carried — outrun the warden to OUT!', 'info', 99);
   } else if (kind === 'clear') {
@@ -554,7 +554,7 @@ function stageShot(kind) {
     game.totalTime = 313.1;
     game.hasFuse = true;
     tileAt(game.board, game.board.fuse.x, game.board.fuse.y).collected = true;
-    game.wardenIndex = 14;
+    game.wardenIndex = 27;
     game.state = 'play';
     setMessage('FUSE IN — OUT IS LIVE, ride home!', 'info', 99);
   } else if (kind === 'complete') {

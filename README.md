@@ -26,12 +26,12 @@ wasteful spinning genuinely hurt — except cross junctions, which conduct
 all four ways at any rotation and therefore spin for free. Capacitor
 branches restore 26 charge but sit at the end of dead-end detours; resistor
 tiles drain 12 charge when stepped on, and later boards put them right on
-the route. Four boards — Copper Yard (13×7), Resistor Row (15×8),
-Short-Circuit Spire (17×9) and Overclock Vault (19×10) — get bigger, denser
+the route. Four wide boards — Copper Yard (20×7), Resistor Row (23×8),
+Short-Circuit Spire (25×9) and Overclock Vault (27×9) — get bigger, denser
 and meaner, and the Vault adds diode tiles that pass current tail-to-arrow
 only: lining the copper up is not enough, every arrow must point home, and
-a reversed diode is a wall. The HUD counts time, moves and rotations,
-tracks charge and capacitors, and its map fills in as you explore. Final
+a reversed diode is a wall. The maze fills the whole 1280×480 frame; slim status and control strips
+count time, moves and rotations and track charge, capacitors and explored tiles. Final
 score combines board clears, capacitors, fuse bonuses, leftover charge,
 time, moves, rotations, hints, undos and warden catches.
 
@@ -58,7 +58,7 @@ Or serve the `game/` folder with any static HTTP server and open
 - `game/src/circuit.js` — power flood-fill, stepping and rotation rules
 - `game/src/warden-and-fuse.js` — fuse key, locked OUT gate, warden hunt
 - `game/src/input.js` — keyboard and mouse
-- `game/src/render.js` — canvas rendering, HUD and minimap
+- `game/src/render.js` — full-bleed canvas rendering and slim HUD strips
 - `game/src/audio.js` — procedural WebAudio effects
 - `game/src/main.js` — game state, scoring and screenshot staging
 - `tools/verify.mjs` — deterministic solvability checks

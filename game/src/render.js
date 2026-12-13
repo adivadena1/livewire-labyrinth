@@ -1,8 +1,8 @@
-// Rendering: the whole game on one 1280x480 canvas — copper maze on the
-// left, a big readable HUD panel on the right. Everything is drawn with
-// canvas paths and text; there are no image or font assets.
+// Rendering: the whole game on one 1280x480 canvas — one full-bleed copper
+// chamber, with only slim status/control strips outside the maze. Everything
+// is drawn with canvas paths and text; there are no image or font assets.
 
-import { COLORS, COSTS, DIRS, LEVELS, MAZE_AREA, PANEL, SHAPE_MASKS, VIEW } from './config.js';
+import { COLORS, COSTS, DIRS, LEVELS, MAZE_AREA, SHAPE_MASKS, VIEW } from './config.js';
 import { diodeArrow, isPowered, isRotatable } from './circuit.js';
 
 export function boardGeometry(board) {
@@ -51,8 +51,21 @@ function text(ctx, value, x, y, size, color, align = 'left', weight = '700') {
   ctx.fillText(value, x, y);
 }
 
+function labelPill(ctx, value, x, y, size, color) {
+  ctx.font = `900 ${size}px "Segoe UI", system-ui, sans-serif`;
+  const w = ctx.measureText(value).width + 14;
+  const h = size + 8;
+  ctx.fillStyle = 'rgba(2, 10, 18, 0.88)';
+  roundedRect(ctx, x - w / 2, y - h / 2, w, h, h / 2);
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  text(ctx, value, x, y + 0.5, size, color, 'center', '900');
+}
+
 function drawBackground(ctx, game) {
-  const gradient = ctx.createRadialGradient(430, 230, 80, 430, 230, 900);
+  const gradient = ctx.createRadialGradient(640, 255, 80, 640, 255, 900);
   gradient.addColorStop(0, game.board.level.theme?.glow ?? COLORS.bgGlow);
   gradient.addColorStop(1, COLORS.bg);
   ctx.fillStyle = gradient;
@@ -76,15 +89,96 @@ function drawBackground(ctx, game) {
 
 function drawHeader(ctx, game) {
   const level = game.board.level;
-  text(ctx, `BOARD ${game.levelIndex + 1}/${LEVELS.length} · ${level.name}`, 18, 30, 23, COLORS.text);
+  ctx.fillStyle = 'rgba(5, 20, 34, 0.92)';
+  roundedRect(ctx, 10, 6, VIEW.width - 20, 40, 10);
+  ctx.fill();
+  ctx.strokeStyle = COLORS.panelEdge;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  text(ctx, 'LIVEWIRE LABYRINTH', 24, 19, 19, COLORS.powered, 'left', '900');
+  text(
+    ctx,
+    `BOARD ${game.levelIndex + 1}/${LEVELS.length} · ${level.name}`,
+    24,
+    37,
+    11.5,
+    COLORS.muted,
+    'left',
+    '800',
+  );
+
   const message = game.message || 'Rotate copper tiles to light a route to OUT';
-  let size = 16;
-  ctx.font = `600 ${size}px "Segoe UI", system-ui, sans-serif`;
-  while (ctx.measureText(message).width > 452 && size > 11) {
+  let size = 17;
+  ctx.font = `900 ${size}px "Segoe UI", system-ui, sans-serif`;
+  while (ctx.measureText(message).width > 500 && size > 12) {
     size -= 1;
-    ctx.font = `600 ${size}px "Segoe UI", system-ui, sans-serif`;
+    ctx.font = `900 ${size}px "Segoe UI", system-ui, sans-serif`;
   }
-  text(ctx, message, MAZE_AREA.x + MAZE_AREA.width, 30, size, game.messageKind === 'bad' ? COLORS.danger : COLORS.teal, 'right', '600');
+  const messageColor = game.messageKind === 'bad' ? COLORS.danger : COLORS.teal;
+  const pillW = ctx.measureText(message).width + 28;
+  ctx.fillStyle = 'rgba(2, 12, 20, 0.72)';
+  roundedRect(ctx, 640 - pillW / 2, 12, pillW, 28, 14);
+  ctx.fill();
+  ctx.strokeStyle = messageColor;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  text(ctx, message, 640, 26, size, messageColor, 'center', '900');
+
+  const charge = Math.max(0, Math.ceil(game.charge));
+  const chargeFrac = Math.max(0, Math.min(1, game.charge / level.charge));
+  text(
+    ctx,
+    `SCORE ${Math.max(0, Math.round(game.score))}   TIME ${formatTime(game.totalTime)}`,
+    1256,
+    17,
+    13,
+    COLORS.text,
+    'right',
+    '900',
+  );
+  text(
+    ctx,
+    `CHARGE ${charge}/${level.charge}`,
+    1036,
+    35,
+    11.5,
+    game.charge <= 25 ? COLORS.danger : COLORS.powered,
+    'left',
+    '900',
+  );
+  ctx.fillStyle = '#0a1e30';
+  roundedRect(ctx, 1132, 30, 124, 9, 5);
+  ctx.fill();
+  ctx.fillStyle = game.charge <= 25 ? COLORS.danger : COLORS.powered;
+  if (chargeFrac > 0) {
+    roundedRect(ctx, 1132, 30, Math.max(9, 124 * chargeFrac), 9, 5);
+    ctx.fill();
+  }
+}
+
+function drawFooter(ctx, game) {
+  text(
+    ctx,
+    'WASD step · Click/Q/E rotate · H hint · U undo · R restart · P pause · M mute',
+    14,
+    470,
+    12,
+    COLORS.muted,
+    'left',
+    '700',
+  );
+  const explored = `${game.visited.size}/${game.board.cols * game.board.rows}`;
+  text(
+    ctx,
+    `MOVES ${game.moves} · ROTATIONS ${game.rotations} · CAPS ${game.capsCollected}/${game.board.capacitorsTotal} · EXPLORED ${explored} · ${game.hasFuse ? 'FUSE CARRIED — OUT UNLOCKED' : 'FIND THE GOLD FUSE'}`,
+    1266,
+    470,
+    12,
+    game.hasFuse ? COLORS.exit : COLORS.fuse,
+    'right',
+    '800',
+  );
 }
 
 function tileVisualAngle(tile) {
@@ -126,7 +220,7 @@ function drawTraces(ctx, game, tile, cx, cy, size, now) {
   ctx.translate(cx, cy);
   ctx.rotate(tileVisualAngle(tile));
   const mask = SHAPE_MASKS[tile.shape];
-  const width = size * 0.22;
+  const width = size * 0.27;
   ctx.lineCap = 'round';
   for (const dir of DIRS) {
     if ((mask & dir.bit) === 0) continue;
@@ -266,14 +360,14 @@ function drawTerminal(ctx, tile, cx, cy, size, powered, now) {
   ctx.shadowColor = color;
   ctx.shadowBlur = isExit ? 18 : 10;
   ctx.beginPath();
-  ctx.arc(cx, cy, size * (isExit ? 0.46 : 0.34) * pulse, 0, Math.PI * 2);
+  ctx.arc(cx, cy, size * (isExit ? 0.52 : 0.38) * pulse, 0, Math.PI * 2);
   ctx.stroke();
   ctx.shadowBlur = 0;
   ctx.fillStyle = isExit ? COLORS.exitDark : 'rgba(4, 38, 34, 0.92)';
   ctx.beginPath();
-  ctx.arc(cx, cy, size * 0.3, 0, Math.PI * 2);
+  ctx.arc(cx, cy, size * (isExit ? 0.36 : 0.31), 0, Math.PI * 2);
   ctx.fill();
-  text(ctx, isExit ? 'OUT' : 'IN', cx, cy + 1, Math.max(13, size * 0.3), color, 'center', '900');
+  text(ctx, isExit ? 'OUT' : 'IN', cx, cy + 1, Math.max(14, size * 0.34), color, 'center', '900');
   if (isExit) {
     // Beacon chevrons so the exit reads even in a shrunken screenshot.
     ctx.fillStyle = color;
@@ -285,7 +379,7 @@ function drawTerminal(ctx, tile, cx, cy, size, powered, now) {
       ctx.closePath();
       ctx.fill();
     }
-    text(ctx, powered ? 'OUT LIVE!' : 'EXIT', cx, cy - size * 0.62, 15, COLORS.exit, 'center', '900');
+    labelPill(ctx, powered ? 'EXIT LIVE!' : 'EXIT', cx, cy - size * 0.68, Math.max(15, size * 0.36), COLORS.exit);
   }
   ctx.restore();
 }
@@ -319,7 +413,7 @@ function drawFuseIcon(ctx, cx, cy, size, collected, now) {
   ctx.moveTo(cx + size * 0.26, cy + bob);
   ctx.lineTo(cx + size * 0.26, cy + size * 0.2 + bob);
   ctx.stroke();
-  text(ctx, 'FUSE', cx, cy - size * 0.62 + bob, Math.max(14, size * 0.38), COLORS.fuse, 'center', '900');
+  labelPill(ctx, 'FUSE KEY', cx, cy - size * 0.68 + bob, Math.max(14, size * 0.34), COLORS.fuse);
   ctx.restore();
 }
 
@@ -366,7 +460,7 @@ function drawWarden(ctx, game, geo, now) {
   ctx.beginPath();
   ctx.arc(cx, cy, size * 0.09, 0, Math.PI * 2);
   ctx.fill();
-  text(ctx, 'WARDEN', cx, cy - size * 0.68, Math.max(11, size * 0.28), COLORS.warden, 'center', '900');
+  labelPill(ctx, 'WARDEN', cx, cy - size * 0.72, Math.max(12, size * 0.3), COLORS.warden);
   ctx.restore();
 }
 
@@ -388,7 +482,7 @@ function drawExitGate(ctx, game, geo) {
   ctx.moveTo(cx - size * 0.38, cy);
   ctx.lineTo(cx + size * 0.38, cy);
   ctx.stroke();
-  text(ctx, 'LOCKED', cx, cy + size * 0.66, Math.max(11, size * 0.28), COLORS.fuse, 'center', '900');
+  labelPill(ctx, 'LOCKED', cx, cy + size * 0.7, Math.max(12, size * 0.3), COLORS.fuse);
   ctx.restore();
 }
 
@@ -447,7 +541,7 @@ function drawTiles(ctx, game, geo, now) {
       const near = Math.abs(tile.x - game.spark.x) + Math.abs(tile.y - game.spark.y) <= 2;
       if (seen || near || isPowered(game.powered, tile)) continue;
       const { x: cx, y: cy } = tileCenter(geo, tile.x, tile.y);
-      ctx.fillStyle = 'rgba(2, 8, 16, 0.62)';
+      ctx.fillStyle = 'rgba(2, 8, 16, 0.27)';
       roundedRect(ctx, cx - geo.tile / 2 + 1, cy - geo.tile / 2 + 1, geo.tile - 2, geo.tile - 2, 7);
       ctx.fill();
     }
@@ -456,7 +550,7 @@ function drawTiles(ctx, game, geo, now) {
   if (game.trail && game.trail.length > 1) {
     ctx.save();
     ctx.strokeStyle = 'rgba(46, 230, 200, 0.85)';
-    ctx.lineWidth = Math.max(3, geo.tile * 0.1);
+    ctx.lineWidth = Math.max(4, geo.tile * 0.14);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.shadowColor = COLORS.teal;
@@ -519,7 +613,7 @@ function drawHintRing(ctx, game, geo, now) {
 
 function drawSpark(ctx, game, geo, now) {
   const { x, y } = game.sparkPixel;
-  const r = geo.tile * 0.38;
+  const r = geo.tile * 0.43;
   const flicker = 1 + Math.sin(now * 0.02) * 0.08;
   ctx.save();
   const glow = ctx.createRadialGradient(x, y, 0, x, y, r * 2.6);
@@ -557,6 +651,7 @@ function drawSpark(ctx, game, geo, now) {
   ctx.closePath();
   ctx.fill();
   ctx.restore();
+  labelPill(ctx, 'YOU', x, y - geo.tile * 0.72, Math.max(14, geo.tile * 0.34), COLORS.spark);
 }
 
 function drawParticles(ctx, game) {
@@ -571,182 +666,11 @@ function drawParticles(ctx, game) {
   }
 }
 
-function drawMinimap(ctx, game, x, y, width) {
-  const { board } = game;
-  const cell = Math.min(width / board.cols, 72 / board.rows);
-  const mapW = cell * board.cols;
-  const mapH = cell * board.rows;
-  const ox = x + (width - mapW) / 2;
-  text(ctx, 'MAP — fills as you explore', x, y - 12, 13, COLORS.muted, 'left', '700');
-  const visitedCount = game.visited.size;
-  text(ctx, `${visitedCount}/${board.cols * board.rows}`, x + width, y - 12, 13, COLORS.teal, 'right', '700');
-  ctx.fillStyle = 'rgba(4, 16, 28, 0.9)';
-  roundedRect(ctx, ox - 5, y - 5, mapW + 10, mapH + 10, 8);
-  ctx.fill();
-  ctx.strokeStyle = COLORS.panelEdge;
-  ctx.stroke();
-  for (const row of board.tiles) {
-    for (const tile of row) {
-      const px = ox + tile.x * cell;
-      const py = y + tile.y * cell;
-      const seen = game.visited.has(`${tile.x},${tile.y}`);
-      const powered = isPowered(game.powered, tile);
-      ctx.fillStyle =
-        tile.kind === 'exit'
-          ? COLORS.exit
-          : tile.kind === 'blocker'
-            ? '#0a1a29'
-            : powered
-              ? COLORS.powered
-              : seen
-                ? '#1d7a6e'
-                : '#16324a';
-      roundedRect(ctx, px + 1, py + 1, cell - 2, cell - 2, 2);
-      ctx.fill();
-      if (tile.kind === 'capacitor' && !tile.collected && seen) {
-        ctx.fillStyle = COLORS.capacitor;
-        ctx.beginPath();
-        ctx.arc(px + cell / 2, py + cell / 2, cell * 0.2, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-  }
-  if (board.fuse && !game.hasFuse) {
-    ctx.fillStyle = COLORS.fuse;
-    ctx.beginPath();
-    ctx.arc(ox + (board.fuse.x + 0.5) * cell, y + (board.fuse.y + 0.5) * cell, cell * 0.32, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  const wCell = board.route[game.wardenIndex];
-  if (wCell) {
-    ctx.fillStyle = COLORS.warden;
-    ctx.beginPath();
-    ctx.arc(ox + (wCell.x + 0.5) * cell, y + (wCell.y + 0.5) * cell, cell * 0.32, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  // Spark marker on the map.
-  ctx.fillStyle = '#ffffff';
-  ctx.strokeStyle = COLORS.spark;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(ox + (game.spark.x + 0.5) * cell, y + (game.spark.y + 0.5) * cell, cell * 0.34, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  return y + mapH + 12;
-}
-
-function statBlock(ctx, label, value, x, y, color = COLORS.text) {
-  text(ctx, label, x, y, 12.5, COLORS.faint, 'left', '800');
-  text(ctx, value, x, y + 24, 27, color, 'left', '900');
-}
-
-function drawPanel(ctx, game) {
-  const { x, y, width, height } = PANEL;
-  ctx.fillStyle = 'rgba(8, 28, 44, 0.94)';
-  roundedRect(ctx, x, y, width, height, 16);
-  ctx.fill();
-  ctx.strokeStyle = COLORS.panelEdge;
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  const inner = x + 18;
-  const innerW = width - 36;
-
-  text(ctx, 'LIVEWIRE', inner, y + 30, 26, COLORS.powered, 'left', '900');
-  text(ctx, 'LABYRINTH', inner + 146, y + 30, 26, COLORS.teal, 'left', '900');
-  text(ctx, 'Rotate the copper. Ride the current to OUT.', inner, y + 56, 13.5, COLORS.muted, 'left', '600');
-  ctx.strokeStyle = COLORS.panelEdge;
-  ctx.beginPath();
-  ctx.moveTo(inner, y + 70);
-  ctx.lineTo(inner + innerW, y + 70);
-  ctx.stroke();
-
-  statBlock(ctx, 'TIME', formatTime(game.totalTime), inner, y + 88);
-  statBlock(ctx, 'MOVES', String(game.moves), inner + 118, y + 88);
-  statBlock(ctx, 'SCORE', String(Math.max(0, Math.round(game.score))), inner + 216, y + 88, COLORS.powered);
-  statBlock(ctx, 'ROTATIONS', String(game.rotations), inner, y + 140);
-  statBlock(
-    ctx,
-    'CAPACITORS',
-    `${game.capsCollected}/${game.board.capacitorsTotal}`,
-    inner + 118,
-    y + 140,
-    COLORS.capacitor,
-  );
-  statBlock(ctx, 'BOARD', `${game.levelIndex + 1} of ${LEVELS.length}`, inner + 216, y + 140, COLORS.teal);
-
-  // Charge bar: the run's real budget. Steps and rotations spend it.
-  const chargeFrac = Math.max(0, Math.min(1, game.charge / game.board.level.charge));
-  text(ctx, 'CHARGE', inner, y + 190, 12.5, COLORS.faint, 'left', '800');
-  text(
-    ctx,
-    `${Math.max(0, Math.ceil(game.charge))} / ${game.board.level.charge}`,
-    inner + innerW,
-    y + 190,
-    15,
-    game.charge <= 25 ? COLORS.danger : COLORS.powered,
-    'right',
-    '900',
-  );
-  ctx.fillStyle = '#0a1e30';
-  roundedRect(ctx, inner, y + 200, innerW, 16, 8);
-  ctx.fill();
-  ctx.fillStyle = game.charge <= 25 ? COLORS.danger : COLORS.powered;
-  if (chargeFrac > 0) {
-    roundedRect(ctx, inner, y + 200, Math.max(14, innerW * chargeFrac), 16, 8);
-    ctx.fill();
-  }
-
-  text(
-    ctx,
-    game.hasFuse ? 'FUSE KEY: CARRIED — OUT UNLOCKED' : 'FUSE KEY: FIND THE GOLD FUSE!',
-    inner,
-    y + 230,
-    14.5,
-    game.hasFuse ? COLORS.exit : COLORS.fuse,
-    'left',
-    '900',
-  );
-  const afterMap = drawMinimap(ctx, game, inner, y + 266, innerW);
-
-  // Legend, two columns.
-  const legendY = afterMap + 8;
-  const legend = [
-    [COLORS.powered, 'lit copper = route'],
-    [COLORS.exit, 'OUT terminal'],
-    [COLORS.capacitor, `capacitor +${COSTS.capacitor}`],
-    [COLORS.resistor, `resistor -${COSTS.resistor}`],
-    [COLORS.fuse, 'fuse unlocks OUT'],
-    [COLORS.warden, 'warden hunts you'],
-  ];
-  legend.forEach(([color, label], i) => {
-    const lx = inner + (i % 2) * 168;
-    const ly = legendY + Math.floor(i / 2) * 19;
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(lx + 6, ly, 6, 0, Math.PI * 2);
-    ctx.fill();
-    text(ctx, label, lx + 18, ly, 13, COLORS.muted, 'left', '600');
-  });
-
-  const controlsY = y + height - 34;
-  text(ctx, 'WASD: step · Click/Q/E: rotate · H hint · U undo', inner, controlsY, 13.5, COLORS.text, 'left', '700');
-  text(
-    ctx,
-    `Step -${COSTS.move} · rotate -${COSTS.rotate} · R restart · P pause · M ${game.muted ? 'unmute' : 'mute'}`,
-    inner,
-    controlsY + 19,
-    13,
-    COLORS.muted,
-    'left',
-    '600',
-  );
-}
-
-function overlayPanel(ctx, title, titleColor, w = 600, h = 308) {
-  const x = MAZE_AREA.x + (MAZE_AREA.width - w) / 2;
-  const y = MAZE_AREA.y + (MAZE_AREA.height - h) / 2;
+function overlayPanel(ctx, title, titleColor, w = 760, h = 330) {
+  const x = (VIEW.width - w) / 2;
+  const y = (VIEW.height - h) / 2;
   ctx.fillStyle = 'rgba(3, 12, 22, 0.45)';
-  ctx.fillRect(MAZE_AREA.x, MAZE_AREA.y, MAZE_AREA.width, MAZE_AREA.height);
+  ctx.fillRect(0, 0, VIEW.width, VIEW.height);
   ctx.fillStyle = 'rgba(8, 30, 48, 0.97)';
   roundedRect(ctx, x, y, w, h, 18);
   ctx.fill();
@@ -762,6 +686,7 @@ function drawStartOverlay(ctx, game) {
   const lines = [
     'You are a spark on a circuit board. The copper is scrambled —',
     'rotate conductor tiles to light a live route from IN to OUT,',
+    'grab the gold FUSE KEY to unlock EXIT, dodge the WARDEN,',
     'then ride the current home before your charge runs dry.',
     '',
     'WASD / arrows — step along lit copper        Click / Q / E — rotate a tile',
@@ -770,7 +695,7 @@ function drawStartOverlay(ctx, game) {
     'H hint · U undo · cross junctions spin free.',
   ];
   lines.forEach((line, i) => {
-    text(ctx, line, p.cx, p.y + 88 + i * 24, 16.5, i >= 4 ? COLORS.teal : COLORS.text, 'center', i >= 4 ? '700' : '600');
+    text(ctx, line, p.cx, p.y + 76 + i * 22, 16.5, i >= 4 ? COLORS.teal : COLORS.text, 'center', i >= 4 ? '700' : '600');
   });
   ctx.fillStyle = COLORS.powered;
   roundedRect(ctx, p.cx - 150, p.y + p.h - 58, 300, 40, 12);
@@ -856,7 +781,7 @@ export function drawGame(ctx, game, now) {
   drawHintRing(ctx, game, geo, now);
   drawParticles(ctx, game);
   drawSpark(ctx, game, geo, now);
-  drawPanel(ctx, game);
+  drawFooter(ctx, game);
   if (game.state === 'start') drawStartOverlay(ctx, game);
   else if (game.state === 'clear') drawClearOverlay(ctx, game);
   else if (game.state === 'complete') drawCompleteOverlay(ctx, game);
