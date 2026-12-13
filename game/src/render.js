@@ -298,7 +298,7 @@ function drawFuseIcon(ctx, cx, cy, size, collected, now) {
   ctx.shadowBlur = 18;
   ctx.fillStyle = 'rgba(46, 34, 2, 0.95)';
   ctx.beginPath();
-  ctx.arc(cx, cy + bob, size * 0.34, 0, Math.PI * 2);
+  ctx.arc(cx, cy + bob, size * 0.44, 0, Math.PI * 2);
   ctx.fill();
   ctx.shadowBlur = 0;
   ctx.strokeStyle = COLORS.fuse;
@@ -319,7 +319,7 @@ function drawFuseIcon(ctx, cx, cy, size, collected, now) {
   ctx.moveTo(cx + size * 0.26, cy + bob);
   ctx.lineTo(cx + size * 0.26, cy + size * 0.2 + bob);
   ctx.stroke();
-  text(ctx, 'FUSE', cx, cy - size * 0.52 + bob, Math.max(12, size * 0.3), COLORS.fuse, 'center', '900');
+  text(ctx, 'FUSE', cx, cy - size * 0.62 + bob, Math.max(14, size * 0.38), COLORS.fuse, 'center', '900');
   ctx.restore();
 }
 
